@@ -31,17 +31,18 @@ async def get_summary(month: str | None = None, category: str | None = None, cha
         return await db.summary(conn, month, category, channel)
 
 
-MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+# "YYYY-MM" with a month from 01 to 12, e.g. "2026-11".
+MONTH_FORMAT = r"^\d{4}-(0[1-9]|1[0-2])$"
 
 
 @router.get("/pace")
-async def get_pace(month: str = Query(pattern=MONTH)):
+async def get_pace(month: str = Query(pattern=MONTH_FORMAT)):
     async with db.pool.acquire() as conn:
         return await db.pace(conn, month)
 
 
 @router.get("/daily-revenue")
-async def get_daily_revenue(month: str = Query(pattern=MONTH)):
+async def get_daily_revenue(month: str = Query(pattern=MONTH_FORMAT)):
     async with db.pool.acquire() as conn:
         return await db.daily_revenue(conn, month)
 

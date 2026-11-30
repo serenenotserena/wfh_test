@@ -18,14 +18,13 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql://sales:sales@localhost:5442/sales"
 )
 
-# Business timezone: Malaysia (UTC+8, no DST). The containers run in UTC, so
-# `date.today()` would be *yesterday* between 00:00 and 08:00 local time.
-MYT = timezone(timedelta(hours=8), "MYT")
+# Malaysia is UTC+8 all year. The server runs in UTC, so we can't use date.today().
+MALAYSIA_TIME = timezone(timedelta(hours=8))
 
 
-def today_myt() -> date:
-    """Today's calendar date in Malaysia, regardless of the server's clock."""
-    return datetime.now(MYT).date()
+def today_in_malaysia():
+    return datetime.now(MALAYSIA_TIME).date()
+
 
 # Shared connection pool, set by init_db().
 pool: asyncpg.Pool | None = None
@@ -70,13 +69,10 @@ async def close_db():
 # --------------------------------------------------------------------------- #
 
 def _line_net(r):
-    """Net revenue for a single sale line.
-
-    `discount_pct` is a percentage (e.g. 15 = 15% off), so it scales the line
-    total rather than being subtracted as a ringgit amount.
-    """
-    gross = r["quantity"] * r["unit_price"]
-    return float(gross * (1 - r["discount_pct"] / 100))
+    """Net revenue for a single sale line."""
+    price = r["quantity"] * r["unit_price"]
+    discount = price * r["discount_pct"] / 100
+    return float(price - discount)
 
 
 # --------------------------------------------------------------------------- #
@@ -105,9 +101,13 @@ def _build_filters(month, category, channel):
 
 async def summary(conn, month=None, category=None, channel=None):
     where, params = _build_filters(month, category, channel)
-    # KPIs count completed sales only — a refunded sale is neither revenue nor
-    # an order. (The sales list still shows refunds; only the maths skips them.)
-    where = f"{where} AND status = 'completed'" if where else "WHERE status = 'completed'"
+
+    # Refunded sales are not revenue or orders.
+    if where:
+        where = where + " AND status = 'completed'"
+    else:
+        where = "WHERE status = 'completed'"
+
     rows = await conn.fetch(f"SELECT * FROM sales {where}", *params)
 
     # Totals
@@ -122,15 +122,19 @@ async def summary(conn, month=None, category=None, channel=None):
     # Revenue by category
     by_category = {}
     for r in rows:
-        by_category[r["category"]] = by_category.get(r["category"], 0.0) + _line_net(r)
+        category_name = r["category"]
+        if category_name not in by_category:
+            by_category[category_name] = 0.0
+        by_category[category_name] += _line_net(r)
 
     # Revenue by channel
     by_channel = {"online": 0.0, "in_store": 0.0}
     for r in rows:
         ch = r["channel"]
-        # Exact match: a substring test like `"in" in ch` also matches
-        # "onl-in-e", which sent every online sale to in_store.
-        by_channel[ch] = by_channel.get(ch, 0.0) + _line_net(r)
+        if ch == "in_store":
+            by_channel["in_store"] += _line_net(r)
+        elif ch == "online":
+            by_channel["online"] += _line_net(r)
 
     # Target attainment for the selected month
     target = None
@@ -138,10 +142,10 @@ async def summary(conn, month=None, category=None, channel=None):
         target = await conn.fetchval(
             "SELECT target_amount FROM monthly_targets WHERE month = $1", month
         )
-    # Attainment = revenue as a share of the month's target. None when there is
-    # no month selected / no target set, so the UI shows "—" instead of a
-    # meaningless number or a division by zero.
-    attainment_pct = round(total_revenue / float(target) * 100, 1) if target else None
+
+    attainment_pct = None
+    if target:
+        attainment_pct = round(total_revenue / float(target) * 100, 1)
 
     return {
         "total_revenue": round(total_revenue, 2),
@@ -162,45 +166,41 @@ async def summary(conn, month=None, category=None, channel=None):
 # Pace to target
 # --------------------------------------------------------------------------- #
 
-def parse_month(month: str) -> tuple[date, date]:
-    """'YYYY-MM' -> (first day, last day). Raises ValueError if malformed."""
-    first = datetime.strptime(month, "%Y-%m").date()
-    days = calendar.monthrange(first.year, first.month)[1]  # 28/29/30/31, leap-aware
-    return first, first.replace(day=days)
+def first_and_last_day(month):
+    """'2026-11' -> (2026-11-01, 2026-11-30)."""
+    year = int(month[0:4])
+    month_number = int(month[5:7])
+    days_in_month = calendar.monthrange(year, month_number)[1]
+    return date(year, month_number, 1), date(year, month_number, days_in_month)
 
 
-def compute_pace(month: str, today: date, mtd_revenue: float, target: float | None):
-    """Run-rate forecast for `month`, as seen on `today` (pure — no I/O).
+def round_or_none(value, digits=2):
+    if value is None:
+        return None
+    return round(value, digits)
 
-    Three phases relative to today:
-      * past    - month is over: nothing left to project, projected = actual.
-      * current - projected = MTD / days elapsed * days in month. Today counts
-                  as elapsed (its sales are already in MTD), so on the 1st
-                  days_elapsed is 1, never 0.
-      * future  - nothing has happened yet: days_elapsed = 0 and there is no
-                  projection (None -> "N/A"), so we never divide by zero.
 
-    Every ratio is guarded, so the result never contains NaN or Infinity:
-    no target (or a zero target) gives None for the target-relative fields.
-    """
-    first, last = parse_month(month)
-    days_in_month = last.day
+def compute_pace(month, today, mtd_revenue, target):
+    """Forecast where `month` will end, based on sales up to `today`."""
+    first_day, last_day = first_and_last_day(month)
+    days_in_month = last_day.day
 
-    if today < first:
-        phase, days_elapsed = "future", 0
-    elif today > last:
-        phase, days_elapsed = "past", days_in_month
-    else:
-        phase, days_elapsed = "current", today.day
-
-    if phase == "future":
+    if today < first_day:
+        phase = "future"
+        days_elapsed = 0
         projected = None
-    elif phase == "past":
+    elif today > last_day:
+        phase = "past"
+        days_elapsed = days_in_month
         projected = mtd_revenue
     else:
+        phase = "current"
+        days_elapsed = today.day  # today counts, so this is never 0
         projected = mtd_revenue / days_elapsed * days_in_month
 
-    gap = pace_pct = status = None
+    gap = None
+    pace_pct = None
+    status = None
     if projected is not None and target:
         gap = projected - target
         pace_pct = projected / target * 100
@@ -209,7 +209,6 @@ def compute_pace(month: str, today: date, mtd_revenue: float, target: float | No
         else:
             status = "on_track" if gap >= 0 else "at_risk"
 
-    r2 = lambda x: None if x is None else round(x, 2)
     return {
         "month": month,
         "today": today.isoformat(),
@@ -217,65 +216,76 @@ def compute_pace(month: str, today: date, mtd_revenue: float, target: float | No
         "mtd_revenue": round(mtd_revenue, 2),
         "days_elapsed": days_elapsed,
         "days_in_month": days_in_month,
-        "projected_revenue": r2(projected),
-        "target": r2(target),
-        "gap": r2(gap),
-        "pace_pct": None if pace_pct is None else round(pace_pct, 1),
+        "projected_revenue": round_or_none(projected),
+        "target": round_or_none(target),
+        "gap": round_or_none(gap),
+        "pace_pct": round_or_none(pace_pct, 1),
         "status": status,
     }
 
 
-async def pace(conn, month: str, today: date | None = None):
-    """Pace-to-target for a whole month (all categories and channels, since
-    the target is set per month)."""
-    today = today or today_myt()
-    first, last = parse_month(month)
-    # Month-to-date: completed sales from the 1st up to today. A sale dated
-    # later in the month (e.g. a pre-booking) hasn't happened yet, so it is
-    # not part of MTD.
+async def pace(conn, month, today=None):
+    if today is None:
+        today = today_in_malaysia()
+    first_day, last_day = first_and_last_day(month)
+
+    # Only sales up to today: a sale dated later this month hasn't happened yet.
     rows = await conn.fetch(
-        "SELECT quantity, unit_price, discount_pct FROM sales"
+        "SELECT * FROM sales"
         " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
-        first,
-        min(today, last),
+        first_day,
+        min(today, last_day),
     )
-    mtd = sum((_line_net(r) for r in rows), 0.0)
+    mtd_revenue = 0.0
+    for r in rows:
+        mtd_revenue += _line_net(r)
+
     target = await conn.fetchval(
         "SELECT target_amount FROM monthly_targets WHERE month = $1", month
     )
-    return compute_pace(month, today, mtd, float(target) if target is not None else None)
+    if target is not None:
+        target = float(target)
+
+    return compute_pace(month, today, mtd_revenue, target)
 
 
-async def daily_revenue(conn, month: str, today: date | None = None):
-    """Completed revenue per day of `month`, plus the running total, for each
-    day that has happened (up to today, MYT). A future month returns []."""
-    today = today or today_myt()
-    first, last = parse_month(month)
-    upto = min(today, last)
-    if upto < first:
+async def daily_revenue(conn, month, today=None):
+    """Revenue and running total for each day of `month`, up to today."""
+    if today is None:
+        today = today_in_malaysia()
+    first_day, last_day = first_and_last_day(month)
+    end_day = min(today, last_day)
+    if end_day < first_day:
         return []
-    rows = await conn.fetch(
-        "SELECT sale_date, quantity, unit_price, discount_pct FROM sales"
-        " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
-        first,
-        upto,
-    )
-    per_day = {}
-    for r in rows:
-        per_day[r["sale_date"]] = per_day.get(r["sale_date"], 0.0) + _line_net(r)
 
-    series, running = [], 0.0
-    for n in range(upto.day):  # every day, including days with no sales
-        day = first + timedelta(days=n)
-        running += per_day.get(day, 0.0)
-        series.append(
+    rows = await conn.fetch(
+        "SELECT * FROM sales"
+        " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
+        first_day,
+        end_day,
+    )
+    revenue_by_day = {}
+    for r in rows:
+        day = r["sale_date"]
+        if day not in revenue_by_day:
+            revenue_by_day[day] = 0.0
+        revenue_by_day[day] += _line_net(r)
+
+    result = []
+    running_total = 0.0
+    day = first_day
+    while day <= end_day:
+        revenue = revenue_by_day.get(day, 0.0)
+        running_total += revenue
+        result.append(
             {
                 "date": day.isoformat(),
-                "revenue": round(per_day.get(day, 0.0), 2),
-                "cumulative": round(running, 2),
+                "revenue": round(revenue, 2),
+                "cumulative": round(running_total, 2),
             }
         )
-    return series
+        day += timedelta(days=1)
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -314,8 +324,7 @@ async def delete_sale(conn, sale_id):
 async def filters(conn):
     cats = await conn.fetch("SELECT DISTINCT category FROM sales ORDER BY category")
     chans = await conn.fetch("SELECT DISTINCT channel FROM sales ORDER BY channel")
-    # Months with sales *or* a target, so a month that has a target but no
-    # sales yet (e.g. next month) can still be selected and paced.
+    # Include months that have a target but no sales yet.
     months = await conn.fetch(
         "SELECT to_char(sale_date, 'YYYY-MM') AS m FROM sales"
         " UNION SELECT month FROM monthly_targets ORDER BY m DESC"
@@ -352,7 +361,7 @@ async def seed_if_empty(conn):
     if n and n > 0:
         return
 
-    today = today_myt()
+    today = today_in_malaysia()
     categories = [
         ("Cafe", ["Latte", "Iced Tea", "Sandwich", "Protein Bar"]),
         ("Pro Shop", ["Paddle", "Grip Tape", "Ball Pack", "Cap"]),
