@@ -54,20 +54,20 @@
 <body>
 <main class="deck">
 
-<!-- 1 · Title -->
+<!-- Title -->
 <section class="slide">
   <p class="eyebrow">Technical exercise · React + FastAPI + Postgres</p>
   <h1>Sales KPI Dashboard</h1>
   <p class="muted" style="font-size:1.15em">Six bugs fixed, a Pace to Target forecast, and a cumulative revenue chart.</p>
   <div class="grid g3" style="margin-top:auto">
     <div><div class="big">6</div><p class="muted small">correctness bugs found &amp; fixed, one commit each</p></div>
-    <div><div class="big">27</div><p class="muted small">unit tests — the 6 regression tests fail on the original code</p></div>
+    <div><div class="big">21</div><p class="muted small">unit tests — the 6 regression tests fail on the original code</p></div>
     <div><div class="big">0</div><p class="muted small">new dependencies (stdlib <code>calendar</code>, inline SVG)</p></div>
   </div>
   <div class="foot"><span>Sales KPI Dashboard</span><span>1</span></div>
 </section>
 
-<!-- 2 · Approach -->
+<!-- Approach -->
 <section class="slide">
   <p class="eyebrow">How I worked</p>
   <h2>Establish the truth first, then fix against it</h2>
@@ -80,7 +80,7 @@
   <div class="foot"><span>Approach</span><span>2</span></div>
 </section>
 
-<!-- 3 · Bugs -->
+<!-- Bugs -->
 <section class="slide">
   <p class="eyebrow">Part A · Bugs</p>
   <h2>Six bugs: what was wrong, and the fix</h2>
@@ -133,7 +133,7 @@
       <li><b>MTD</b> counts completed sales dated up to today only.</li>
     </ul>
   </div>
-  <p class="muted small" style="margin-top:auto;margin-bottom:1.6em"><code>compute_pace()</code> is a pure function with no I/O, so all 17 edge-case tests run without a database. <code>GET /api/pace?month=</code> wraps it.</p>
+  <p class="muted small" style="margin-top:auto;margin-bottom:1.6em"><code>compute_pace()</code> is a pure function with no I/O, so all 11 edge-case tests run without a database. <code>GET /api/pace?month=</code> wraps it.</p>
   <div class="foot"><span>Part B</span><span>5</span></div>
 </section>
 
@@ -165,27 +165,27 @@
   <div class="foot"><span>Part C</span><span>6</span></div>
 </section>
 
-<!-- 7 · Claude Code -->
+<!--  Claude Code -->
 <section class="slide">
-  <p class="eyebrow">Working with Claude Code</p>
-  <h2>Fast where it helped, verified where it mattered</h2>
+  <p class="eyebrow">How I used Claude Code</p>
+  <h2>I owned the decisions; Claude Code was my assistant</h2>
   <div class="grid g2">
     <div class="card">
-      <h3>Where it helped</h3>
+      <h3>What I asked it to do</h3>
       <ul>
-        <li>Read the whole codebase quickly and flagged suspicious KPI lines</li>
-        <li>Wrote the ground-truth script and the fake-connection tests</li>
-        <li>Got the app running without Docker by using a portable Postgres</li>
-        <li>Drafted the boilerplate: endpoint, React panel, CSS, commit messages</li>
+        <li>Read through the codebase with me and point to the lines behind each wrong number</li>
+        <li>Write the first draft of the ground-truth script and the tests</li>
+        <li>Find a way to run the app on my machine without Docker</li>
+        <li>Draft the repetitive parts: the endpoint, panel, CSS and commit messages</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Where I steered / checked</h3>
+      <h3>Where I stayed in control</h3>
       <ul>
-        <li>Trusted only numbers that matched ground truth. Once, a stale server kept serving old results after a "fix"; checking caught it</li>
-        <li>Made the edge-case decisions myself: today counts as elapsed, past month = actual, MTD excludes future-dated sales</li>
-        <li>Ran each regression test against the original code to prove it catches the bug</li>
-        <li>Kept one commit per bug so each fix can be reviewed on its own</li>
+        <li>Checked every fix against numbers worked out independently, not against the assistant's word. Once, an old server was still running after a "fix", and that check caught it</li>
+        <li>Made the edge-case decisions: today counts as elapsed, a past month shows the actual total, MTD ignores future-dated sales</li>
+        <li>Ran each test against the original code to confirm it really catches its bug</li>
+        <li>Asked for the code to be rewritten in a simpler style so I can explain every line</li>
       </ul>
     </div>
   </div>
