@@ -134,7 +134,6 @@ docker-compose.yml   db + api + web
 | GET | `/api/filters` | Distinct months (with sales or a target) / categories / channels |
 | GET | `/api/targets` | Monthly targets |
 | GET | `/api/pace?month=YYYY-MM` | Pace to target: MTD, days elapsed, run-rate projection, gap, status |
-| GET | `/api/daily-revenue?month=YYYY-MM` | Completed revenue + running total per elapsed day |
 
 ## Tests
 
@@ -145,7 +144,7 @@ python -m pytest
 ```
 
 The tests are pure Python (no database): KPI regressions, every Pace to Target
-edge case, and the daily series. To check the live API against known-correct
+edge case, and the refund rate. To check the live API against known-correct
 numbers, run `python backend/scripts/expected_kpis.py`. It rebuilds the
 deterministic seed and prints the expected KPIs for each month.
 
