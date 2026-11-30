@@ -95,6 +95,9 @@ def _build_filters(month, category, channel):
 
 async def summary(conn, month=None, category=None, channel=None):
     where, params = _build_filters(month, category, channel)
+    # KPIs count completed sales only — a refunded sale is neither revenue nor
+    # an order. (The sales list still shows refunds; only the maths skips them.)
+    where = f"{where} AND status = 'completed'" if where else "WHERE status = 'completed'"
     rows = await conn.fetch(f"SELECT * FROM sales {where}", *params)
 
     # Totals
