@@ -86,17 +86,17 @@
   <h2>Six bugs: what was wrong, and the fix</h2>
   <table>
     <tr><th>#</th><th>Bug</th><th>Why it was wrong</th><th>Fix</th></tr>
-    <tr><td>1</td><td>Discount</td><td><code>qty×price − discount_pct</code>: the 15 in "15%" was subtracted as RM 15</td><td><code>qty×price×(1 − pct/100)</code></td></tr>
+    <tr><td>1</td><td>Discount</td><td><code>qty×price − discount_pct</code>: the 15 in "15%" was subtracted as RM 15</td><td>Work out the discount in RM first (price × 15 ÷ 100), then subtract it</td></tr>
     <tr><td>2</td><td>Refunds counted</td><td>Summary aggregated every row, so refunded sales counted as revenue <i>and</i> orders</td><td>KPI query adds <code>status = 'completed'</code>; the table still lists refunds</td></tr>
-    <tr><td>3</td><td>Category totals</td><td>Loop read the subtotal, then <b>overwrote</b> it with the current line, keeping only the last sale</td><td>Accumulate: <code>get(k, 0) + line</code></td></tr>
-    <tr><td>4</td><td>Online = RM 0</td><td><code>"in" in ch</code> is a substring test, and "onl<b>in</b>e" contains "in", so every online sale went to in_store</td><td>Bucket by exact channel value</td></tr>
+    <tr><td>3</td><td>Category totals</td><td>Loop read the subtotal, then <b>overwrote</b> it with the current line, keeping only the last sale</td><td>Add each sale to its category's total</td></tr>
+    <tr><td>4</td><td>Online = RM 0</td><td><code>"in" in ch</code> is a substring test, and "onl<b>in</b>e" contains "in", so every online sale went to in_store</td><td>Compare the exact name with <code>==</code></td></tr>
     <tr><td>5</td><td>Attainment 14,203%</td><td>Divided revenue by <b>order count</b> (= AOV × 100) and ignored the target it had just fetched</td><td><code>revenue / target × 100</code>; <code>None</code> if no target</td></tr>
-    <tr><td>6</td><td>"Today" off by a day</td><td>Seed used <code>date.today()</code> (UTC in Docker); UI used the browser clock. 00:00–08:00 MYT, the dashboard opened on a month with no data</td><td><code>today_myt()</code> (UTC+8) on the backend; <code>Asia/Kuala_Lumpur</code> on the frontend</td></tr>
+    <tr><td>6</td><td>"Today" off by a day</td><td>Seed used <code>date.today()</code> (UTC in Docker); UI used the browser clock. 00:00–08:00 MYT, the dashboard opened on a month with no data</td><td><code>today_in_malaysia()</code> (UTC+8) on the backend; <code>Asia/Kuala_Lumpur</code> on the frontend</td></tr>
   </table>
   <div class="foot"><span>Part A</span><span>3</span></div>
 </section>
 
-<!-- 4 · Before / after -->
+<!--  Before / after -->
 <section class="slide">
   <p class="eyebrow">Part A · Impact</p>
   <h2>November, before vs after (checked against ground truth)</h2>
@@ -109,11 +109,11 @@
     <tr><td>Online revenue</td><td class="num bad">RM 0.00</td><td class="num good">RM 2,834.70</td><td>#4</td></tr>
     <tr><td>Cafe revenue</td><td class="num bad">RM 45.00</td><td class="num good">RM 409.50</td><td>#3</td></tr>
   </table>
-  <p class="muted small" style="margin-top:1em">Bugs 1 and 2 partly cancel out (one overstated revenue, one understated it). That's why I compared against independently computed numbers instead of judging whether a total "looked about right".</p>
+  <p class="muted small" style="margin-top:1em">The wrong total was only about 5% too high: counting refunds added RM 334.80 and the discount bug RM 39.30. That looks believable, which is why I compared against independently computed numbers instead of judging whether a total "looked about right".</p>
   <div class="foot"><span>Part A</span><span>4</span></div>
 </section>
 
-<!-- 5 · Pace to target -->
+<!-- Pace to target -->
 <section class="slide">
   <p class="eyebrow">Part B · Enhancement</p>
   <h2>Pace to Target</h2>
@@ -129,7 +129,7 @@
       <li><b>Divide by zero:</b> today counts as elapsed, because its sales are already in MTD. So the 1st is day 1, not 0, and a future month never divides.</li>
       <li><b>28/29/30/31:</b> <code>calendar.monthrange</code>, which handles leap years (tests cover 2028-02 = 29, 2100-02 = 28).</li>
       <li><b>Timezone:</b> "today" is Malaysia time, using the same helper as bug #6.</li>
-      <li><b>No NaN/∞:</b> every ratio is guarded, and a missing or zero target gives <code>null</code>, shown as "N/A" or "Not set". A test checks the payload is strict JSON.</li>
+      <li><b>No NaN/∞:</b> every ratio is guarded, and a missing or zero target gives <code>null</code>, shown as "N/A" or "Not set". Tests check for NaN and Infinity.</li>
       <li><b>MTD</b> counts completed sales dated up to today only.</li>
     </ul>
   </div>
@@ -137,7 +137,7 @@
   <div class="foot"><span>Part B</span><span>5</span></div>
 </section>
 
-<!-- 6 · Innovation -->
+<!-- Innovation -->
 <section class="slide">
   <p class="eyebrow">Part C · Innovation</p>
   <h2>Refund rate KPI</h2>

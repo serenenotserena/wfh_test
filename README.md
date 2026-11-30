@@ -131,26 +131,5 @@ docker-compose.yml   db + api + web
 | GET | `/api/sales?month=&category=&channel=` | List sales |
 | POST | `/api/sales` | Create a sale (JSON body) |
 | DELETE | `/api/sales/{id}` | Delete a sale |
-| GET | `/api/filters` | Distinct months (with sales or a target) / categories / channels |
+| GET | `/api/filters` | Distinct months / categories / channels |
 | GET | `/api/targets` | Monthly targets |
-| GET | `/api/pace?month=YYYY-MM` | Pace to target: MTD, days elapsed, run-rate projection, gap, status |
-
-## Tests
-
-```bash
-cd backend
-pip install -r requirements-dev.txt
-python -m pytest
-```
-
-The tests are pure Python (no database): KPI regressions, every Pace to Target
-edge case, and the refund rate. To check the live API against known-correct
-numbers, run `python backend/scripts/expected_kpis.py`. It rebuilds the
-deterministic seed and prints the expected KPIs for each month.
-
-## Exercise write-up
-
-- **Changes made:** the git history is one commit per bug fix / feature, and
-  each commit message explains what was wrong and why.
-- **Slides (Part D):** [`docs/presentation.html`](docs/presentation.html). Open
-  it in a browser and use ← / → to move between slides.
