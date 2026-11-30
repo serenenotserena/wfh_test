@@ -22,6 +22,7 @@ export const getSummary = (q) => request(`/api/summary${qs(q)}`);
 export const getSales = (q) => request(`/api/sales${qs(q)}`);
 export const getFilters = () => request(`/api/filters`);
 export const getPace = (month) => request(`/api/pace${qs({ month })}`);
+export const getDailyRevenue = (month) => request(`/api/daily-revenue${qs({ month })}`);
 
 export const createSale = (body) =>
   request(`/api/sales`, {

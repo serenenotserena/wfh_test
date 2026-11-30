@@ -1,5 +1,6 @@
 import React from "react";
 import { rm, pct } from "../format.js";
+import PaceChart from "./PaceChart.jsx";
 
 const STATUS = {
   on_track: { label: "On track", tone: "ok" },
@@ -18,7 +19,7 @@ const signedRm = (n) => (n == null ? "—" : (n >= 0 ? "+" : "−") + rm(Math.ab
 
 // The whole-month pace for the selected month. Every value can be null
 // (future month, no target) and is shown as "—" / "N/A" rather than NaN.
-export default function PacePanel({ pace }) {
+export default function PacePanel({ pace, daily }) {
   if (!pace) {
     return (
       <div className="panel">
@@ -30,9 +31,6 @@ export default function PacePanel({ pace }) {
 
   const status = STATUS[pace.status];
   const projected = pace.projected_revenue;
-  // Scale the bar to whichever is larger so neither marker overflows.
-  const scale = Math.max(pace.target || 0, projected || 0, pace.mtd_revenue, 1);
-  const w = (n) => `${Math.min(100, ((n || 0) / scale) * 100)}%`;
 
   const stats = [
     { label: "Month-to-date", value: rm(pace.mtd_revenue) },
@@ -63,13 +61,7 @@ export default function PacePanel({ pace }) {
         ))}
       </div>
 
-      {projected != null && (
-        <div className="pace-track" aria-hidden="true">
-          <div className="pace-projected" style={{ width: w(projected) }} />
-          <div className="pace-actual" style={{ width: w(pace.mtd_revenue) }} />
-          {pace.target ? <div className="pace-target" style={{ left: w(pace.target) }} /> : null}
-        </div>
-      )}
+      <PaceChart pace={pace} daily={daily} />
 
       <p className="muted pace-note">
         {NOTE[pace.phase]} All categories &amp; channels · today is {pace.today} (MYT).
