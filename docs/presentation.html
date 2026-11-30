@@ -163,27 +163,16 @@
 <!--  Claude Code -->
 <section class="slide">
   <p class="eyebrow">How I used Claude Code</p>
-  <h2>I owned the decisions; Claude Code was my assistant</h2>
-  <div class="grid g2">
-    <div class="card">
-      <h3>What I asked it to do</h3>
-      <ul>
-        <li>Read through the codebase with me and point to the lines behind each wrong number</li>
-        <li>Write the first draft of the ground-truth script and the tests</li>
-        <li>Find a way to run the app on my machine without Docker</li>
-        <li>Draft the repetitive parts: the endpoint, panel, CSS and commit messages</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Where I stayed in control</h3>
-      <ul>
-        <li>Checked every fix against numbers worked out independently, not against the assistant's word. Once, an old server was still running after a "fix", and that check caught it</li>
-        <li>Made the edge-case decisions: today counts as elapsed, a past month shows the actual total, MTD ignores future-dated sales</li>
-        <li>Ran each test against the original code to confirm it really catches its bug</li>
-        <li>Asked for the code to be rewritten in a simpler style so I can explain every line</li>
-      </ul>
-    </div>
-  </div>
+  <h2>My assessment, with Claude Code as my assistant</h2>
+  <table>
+    <tr><th>Step</th><th>What I did</th><th>How Claude Code assisted</th></tr>
+    <tr><td>Find the bugs</td><td>Spotted the impossible numbers (14,203% attainment, RM 0 online) and checked every total against my own calculation</td><td>Read the code with me, pointed to the lines behind each number, drafted the ground-truth script</td></tr>
+    <tr><td>Fix them</td><td>Decided what "correct" means for each KPI; reviewed each fix and kept one commit per bug</td><td>Drafted the code changes and commit messages</td></tr>
+    <tr><td>Pace to Target</td><td>Set the rules: past month = actual total, future month = N/A, today counts as a day, Malaysia time</td><td>Wrote the first version and the edge-case tests</td></tr>
+    <tr><td>Innovation</td><td>Rejected its first idea, a chart, as too complex to explain; chose the refund rate instead</td><td>Suggested options and built the one I picked</td></tr>
+    <tr><td>Code quality</td><td>Asked for all the new code to be rewritten in a plain style, so I can explain every line</td><td>Rewrote it; the tests confirmed nothing changed</td></tr>
+  </table>
+  <p class="small" style="margin-top:1em"><b>My rule:</b> no change was accepted until its numbers matched my independent check. That check once caught a "fix" that hadn't actually been applied, because an old server was still running.</p>
   <div class="foot"><span>AI workflow</span><span>7</span></div>
 </section>
 
