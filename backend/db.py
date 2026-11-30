@@ -128,7 +128,10 @@ async def summary(conn, month=None, category=None, channel=None):
         target = await conn.fetchval(
             "SELECT target_amount FROM monthly_targets WHERE month = $1", month
         )
-    attainment_pct = round(total_revenue / order_count * 100, 1) if order_count else None
+    # Attainment = revenue as a share of the month's target. None when there is
+    # no month selected / no target set, so the UI shows "—" instead of a
+    # meaningless number or a division by zero.
+    attainment_pct = round(total_revenue / float(target) * 100, 1) if target else None
 
     return {
         "total_revenue": round(total_revenue, 2),
