@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import * as api from "./api.js";
 import FilterBar from "./components/FilterBar.jsx";
 import KpiCards from "./components/KpiCards.jsx";
+import PacePanel from "./components/PacePanel.jsx";
 import Breakdown from "./components/Breakdown.jsx";
 import AddSaleForm from "./components/AddSaleForm.jsx";
 import SalesTable from "./components/SalesTable.jsx";
@@ -12,14 +13,21 @@ export default function App() {
   const [options, setOptions] = useState({ categories: [], channels: [], months: [] });
   const [summary, setSummary] = useState(null);
   const [sales, setSales] = useState([]);
+  const [pace, setPace] = useState(null);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     try {
       setError(null);
-      const [s, list] = await Promise.all([api.getSummary(filters), api.getSales(filters)]);
+      const [s, list, p] = await Promise.all([
+        api.getSummary(filters),
+        api.getSales(filters),
+        // Pace is per month (the target is monthly), so it needs a month.
+        filters.month ? api.getPace(filters.month) : null,
+      ]);
       setSummary(s);
       setSales(list);
+      setPace(p);
     } catch (e) {
       setError(String(e.message || e));
     }
@@ -45,6 +53,8 @@ export default function App() {
       <FilterBar filters={filters} options={options} onChange={setFilters} />
 
       {summary && <KpiCards summary={summary} />}
+
+      {summary && <PacePanel pace={pace} />}
 
       {summary && (
         <div className="grid-2">
