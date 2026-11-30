@@ -7,6 +7,7 @@ sample data the first time the database is empty.
 The dashboard KPIs are computed in `summary()`.
 """
 
+import calendar
 import os
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -158,6 +159,94 @@ async def summary(conn, month=None, category=None, channel=None):
 
 
 # --------------------------------------------------------------------------- #
+# Pace to target
+# --------------------------------------------------------------------------- #
+
+def parse_month(month: str) -> tuple[date, date]:
+    """'YYYY-MM' -> (first day, last day). Raises ValueError if malformed."""
+    first = datetime.strptime(month, "%Y-%m").date()
+    days = calendar.monthrange(first.year, first.month)[1]  # 28/29/30/31, leap-aware
+    return first, first.replace(day=days)
+
+
+def compute_pace(month: str, today: date, mtd_revenue: float, target: float | None):
+    """Run-rate forecast for `month`, as seen on `today` (pure — no I/O).
+
+    Three phases relative to today:
+      * past    - month is over: nothing left to project, projected = actual.
+      * current - projected = MTD / days elapsed * days in month. Today counts
+                  as elapsed (its sales are already in MTD), so on the 1st
+                  days_elapsed is 1, never 0.
+      * future  - nothing has happened yet: days_elapsed = 0 and there is no
+                  projection (None -> "N/A"), so we never divide by zero.
+
+    Every ratio is guarded, so the result never contains NaN or Infinity:
+    no target (or a zero target) gives None for the target-relative fields.
+    """
+    first, last = parse_month(month)
+    days_in_month = last.day
+
+    if today < first:
+        phase, days_elapsed = "future", 0
+    elif today > last:
+        phase, days_elapsed = "past", days_in_month
+    else:
+        phase, days_elapsed = "current", today.day
+
+    if phase == "future":
+        projected = None
+    elif phase == "past":
+        projected = mtd_revenue
+    else:
+        projected = mtd_revenue / days_elapsed * days_in_month
+
+    gap = pace_pct = status = None
+    if projected is not None and target:
+        gap = projected - target
+        pace_pct = projected / target * 100
+        if phase == "past":
+            status = "achieved" if gap >= 0 else "missed"
+        else:
+            status = "on_track" if gap >= 0 else "at_risk"
+
+    r2 = lambda x: None if x is None else round(x, 2)
+    return {
+        "month": month,
+        "today": today.isoformat(),
+        "phase": phase,
+        "mtd_revenue": round(mtd_revenue, 2),
+        "days_elapsed": days_elapsed,
+        "days_in_month": days_in_month,
+        "projected_revenue": r2(projected),
+        "target": r2(target),
+        "gap": r2(gap),
+        "pace_pct": None if pace_pct is None else round(pace_pct, 1),
+        "status": status,
+    }
+
+
+async def pace(conn, month: str, today: date | None = None):
+    """Pace-to-target for a whole month (all categories and channels, since
+    the target is set per month)."""
+    today = today or today_myt()
+    first, last = parse_month(month)
+    # Month-to-date: completed sales from the 1st up to today. A sale dated
+    # later in the month (e.g. a pre-booking) hasn't happened yet, so it is
+    # not part of MTD.
+    rows = await conn.fetch(
+        "SELECT quantity, unit_price, discount_pct FROM sales"
+        " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
+        first,
+        min(today, last),
+    )
+    mtd = sum((_line_net(r) for r in rows), 0.0)
+    target = await conn.fetchval(
+        "SELECT target_amount FROM monthly_targets WHERE month = $1", month
+    )
+    return compute_pace(month, today, mtd, float(target) if target is not None else None)
+
+
+# --------------------------------------------------------------------------- #
 # Sales CRUD
 # --------------------------------------------------------------------------- #
 
@@ -193,8 +282,11 @@ async def delete_sale(conn, sale_id):
 async def filters(conn):
     cats = await conn.fetch("SELECT DISTINCT category FROM sales ORDER BY category")
     chans = await conn.fetch("SELECT DISTINCT channel FROM sales ORDER BY channel")
+    # Months with sales *or* a target, so a month that has a target but no
+    # sales yet (e.g. next month) can still be selected and paced.
     months = await conn.fetch(
-        "SELECT DISTINCT to_char(sale_date, 'YYYY-MM') AS m FROM sales ORDER BY m DESC"
+        "SELECT to_char(sale_date, 'YYYY-MM') AS m FROM sales"
+        " UNION SELECT month FROM monthly_targets ORDER BY m DESC"
     )
     return {
         "categories": [r["category"] for r in cats],
