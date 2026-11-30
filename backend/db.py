@@ -246,6 +246,38 @@ async def pace(conn, month: str, today: date | None = None):
     return compute_pace(month, today, mtd, float(target) if target is not None else None)
 
 
+async def daily_revenue(conn, month: str, today: date | None = None):
+    """Completed revenue per day of `month`, plus the running total, for each
+    day that has happened (up to today, MYT). A future month returns []."""
+    today = today or today_myt()
+    first, last = parse_month(month)
+    upto = min(today, last)
+    if upto < first:
+        return []
+    rows = await conn.fetch(
+        "SELECT sale_date, quantity, unit_price, discount_pct FROM sales"
+        " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
+        first,
+        upto,
+    )
+    per_day = {}
+    for r in rows:
+        per_day[r["sale_date"]] = per_day.get(r["sale_date"], 0.0) + _line_net(r)
+
+    series, running = [], 0.0
+    for n in range(upto.day):  # every day, including days with no sales
+        day = first + timedelta(days=n)
+        running += per_day.get(day, 0.0)
+        series.append(
+            {
+                "date": day.isoformat(),
+                "revenue": round(per_day.get(day, 0.0), 2),
+                "cumulative": round(running, 2),
+            }
+        )
+    return series
+
+
 # --------------------------------------------------------------------------- #
 # Sales CRUD
 # --------------------------------------------------------------------------- #
