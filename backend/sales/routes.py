@@ -41,12 +41,6 @@ async def get_pace(month: str = Query(pattern=MONTH_FORMAT)):
         return await db.pace(conn, month)
 
 
-@router.get("/daily-revenue")
-async def get_daily_revenue(month: str = Query(pattern=MONTH_FORMAT)):
-    async with db.pool.acquire() as conn:
-        return await db.daily_revenue(conn, month)
-
-
 @router.get("/sales")
 async def get_sales(month: str | None = None, category: str | None = None, channel: str | None = None):
     async with db.pool.acquire() as conn:

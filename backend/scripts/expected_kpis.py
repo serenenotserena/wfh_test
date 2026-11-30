@@ -76,6 +76,7 @@ def main():
         print(f"  orders   {orders}")
         print(f"  AOV      {revenue / orders if orders else 0:.2f}")
         print(f"  attain   {revenue / 10000 * 100:.2f}%  (vs RM 10,000 target, if seeded)")
+        print(f"  refunds  {refunded / (orders + refunded) * 100:.1f}%")
         print("  category", ", ".join(f"{k}={v:.2f}" for k, v in sorted(by_category.items())))
         print("  channel ", ", ".join(f"{k}={v:.2f}" for k, v in sorted(by_channel.items())))
 

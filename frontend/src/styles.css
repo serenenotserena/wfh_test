@@ -123,7 +123,7 @@ input:focus {
 /* KPI cards --------------------------------------------------------------- */
 .kpi-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   margin-bottom: 28px;
 }
@@ -149,6 +149,12 @@ input:focus {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin-top: 8px;
+}
+
+.kpi-sub {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
 }
 
 /* Panels ------------------------------------------------------------------ */
@@ -253,91 +259,6 @@ input:focus {
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.pace-chart {
-  margin: 0;
-}
-
-.pace-chart svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.pace-chart path,
-.pace-chart line {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-
-.pace-chart .axis {
-  stroke: var(--border);
-}
-
-.pace-chart .actual {
-  stroke: var(--fill);
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-
-.pace-chart .projection {
-  stroke: var(--muted);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-}
-
-.pace-chart .target-pace {
-  stroke: var(--danger);
-  stroke-width: 1.25;
-  stroke-dasharray: 2 3;
-}
-
-.pace-chart .target-line {
-  stroke: var(--danger);
-  stroke-opacity: 0.25;
-}
-
-/* Invisible hit targets that carry the per-day tooltip. */
-.pace-chart .dot {
-  fill: transparent;
-}
-
-.pace-chart .dot:hover {
-  fill: var(--fill);
-  r: 3.5;
-}
-
-.pace-chart .tick {
-  fill: var(--muted);
-  font-size: 11px;
-}
-
-.pace-legend {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.pace-legend .key::before {
-  content: "";
-  display: inline-block;
-  width: 16px;
-  margin-right: 6px;
-  vertical-align: middle;
-  border-top: 2px solid var(--fill);
-}
-
-.pace-legend .key.projection::before {
-  border-top: 2px dashed var(--muted);
-}
-
-.pace-legend .key.target::before {
-  border-top: 2px dotted var(--danger);
 }
 
 .pace-note {

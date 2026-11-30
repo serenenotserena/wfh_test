@@ -1,6 +1,5 @@
 import React from "react";
 import { rm, pct } from "../format.js";
-import PaceChart from "./PaceChart.jsx";
 
 const STATUS_LABELS = {
   on_track: "On track",
@@ -25,7 +24,7 @@ function Stat({ label, value, sub }) {
   );
 }
 
-export default function PacePanel({ pace, daily }) {
+export default function PacePanel({ pace }) {
   if (!pace) {
     return (
       <div className="panel">
@@ -73,8 +72,6 @@ export default function PacePanel({ pace, daily }) {
         <Stat label="Target" value={target} />
         <Stat label="Pace vs target" value={gap} sub={gapPercent} />
       </div>
-
-      <PaceChart pace={pace} daily={daily} />
 
       <p className="muted pace-note">
         {PHASE_NOTES[pace.phase]} All categories &amp; channels · today is {pace.today} (MYT).

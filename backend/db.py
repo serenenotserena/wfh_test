@@ -102,6 +102,17 @@ def _build_filters(month, category, channel):
 async def summary(conn, month=None, category=None, channel=None):
     where, params = _build_filters(month, category, channel)
 
+    # Refund rate: how many of all the sales were refunded.
+    all_sales = await conn.fetch(f"SELECT status FROM sales {where}", *params)
+    refunded_count = 0
+    for r in all_sales:
+        if r["status"] == "refunded":
+            refunded_count += 1
+
+    refund_rate_pct = None
+    if len(all_sales) > 0:
+        refund_rate_pct = round(refunded_count / len(all_sales) * 100, 1)
+
     # Refunded sales are not revenue or orders.
     if where:
         where = where + " AND status = 'completed'"
@@ -153,6 +164,8 @@ async def summary(conn, month=None, category=None, channel=None):
         "avg_order_value": round(aov, 2),
         "target": float(target) if target is not None else None,
         "attainment_pct": attainment_pct,
+        "refunded_count": refunded_count,
+        "refund_rate_pct": refund_rate_pct,
         "by_category": [
             {"category": k, "revenue": round(v, 2)} for k, v in sorted(by_category.items())
         ],
@@ -247,45 +260,6 @@ async def pace(conn, month, today=None):
         target = float(target)
 
     return compute_pace(month, today, mtd_revenue, target)
-
-
-async def daily_revenue(conn, month, today=None):
-    """Revenue and running total for each day of `month`, up to today."""
-    if today is None:
-        today = today_in_malaysia()
-    first_day, last_day = first_and_last_day(month)
-    end_day = min(today, last_day)
-    if end_day < first_day:
-        return []
-
-    rows = await conn.fetch(
-        "SELECT * FROM sales"
-        " WHERE status = 'completed' AND sale_date BETWEEN $1 AND $2",
-        first_day,
-        end_day,
-    )
-    revenue_by_day = {}
-    for r in rows:
-        day = r["sale_date"]
-        if day not in revenue_by_day:
-            revenue_by_day[day] = 0.0
-        revenue_by_day[day] += _line_net(r)
-
-    result = []
-    running_total = 0.0
-    day = first_day
-    while day <= end_day:
-        revenue = revenue_by_day.get(day, 0.0)
-        running_total += revenue
-        result.append(
-            {
-                "date": day.isoformat(),
-                "revenue": round(revenue, 2),
-                "cumulative": round(running_total, 2),
-            }
-        )
-        day += timedelta(days=1)
-    return result
 
 
 # --------------------------------------------------------------------------- #

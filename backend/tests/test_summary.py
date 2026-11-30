@@ -55,7 +55,7 @@ def test_discount_is_a_percentage():
 
 def test_refunds_are_not_revenue_or_orders():
     s, conn = run()
-    assert "status = 'completed'" in conn.sql[0]
+    assert "status = 'completed'" in conn.sql[-1]
     assert s["total_revenue"] == 420.0
     assert s["order_count"] == 3
     assert s["avg_order_value"] == 140.0
@@ -80,6 +80,18 @@ def test_online_is_not_counted_as_in_store():
 def test_attainment_is_revenue_over_target():
     s, _ = run()
     assert s["attainment_pct"] == 42.0
+
+
+def test_refund_rate():
+    s, _ = run()
+    assert s["refunded_count"] == 1
+    assert s["refund_rate_pct"] == 25.0  # 1 of 4 sales
+
+
+def test_refund_rate_with_no_sales():
+    s, _ = run(rows=[])
+    assert s["refunded_count"] == 0
+    assert s["refund_rate_pct"] is None
 
 
 def test_attainment_is_none_without_a_target():

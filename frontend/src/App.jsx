@@ -14,23 +14,20 @@ export default function App() {
   const [summary, setSummary] = useState(null);
   const [sales, setSales] = useState([]);
   const [pace, setPace] = useState(null);
-  const [daily, setDaily] = useState(null);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     try {
       setError(null);
-      const [s, list, p, d] = await Promise.all([
+      const [s, list, p] = await Promise.all([
         api.getSummary(filters),
         api.getSales(filters),
         // Pace is per month (the target is monthly), so it needs a month.
         filters.month ? api.getPace(filters.month) : null,
-        filters.month ? api.getDailyRevenue(filters.month) : null,
       ]);
       setSummary(s);
       setSales(list);
       setPace(p);
-      setDaily(d);
     } catch (e) {
       setError(String(e.message || e));
     }
@@ -57,7 +54,7 @@ export default function App() {
 
       {summary && <KpiCards summary={summary} />}
 
-      {summary && <PacePanel pace={pace} daily={daily} />}
+      {summary && <PacePanel pace={pace} />}
 
       {summary && (
         <div className="grid-2">
